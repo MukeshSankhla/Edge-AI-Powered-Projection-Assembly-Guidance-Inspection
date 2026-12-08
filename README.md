@@ -2,7 +2,7 @@
 
 ![Cover](images/Cover.png)
 
-[![Project Video](https://img.youtube.com/vi/cnOb917qHE8/maxresdefault.jpg)](https://youtu.be/cnOb917qHE8)
+[![Project Video: click to play on YouTube](images/video-project.jpg)](https://youtu.be/cnOb917qHE8)
 
 Created By: [Mukesh Sankhla](https://www.linkedin.com/in/mukeshsankhla)
 
@@ -82,7 +82,7 @@ The Dragonwing IQ-8275 EVK is Qualcomm's evaluation kit for the IQ-8275 processo
 
 Our board runs Ubuntu 24.04 Server. The Edge Impulse YOLO-Pro models run on the NPU in about 15 ms per inference, leaving room for the camera, projector output and logging.
 
-[![Qualcomm Dragonwing IQ-8275 EVK](https://img.youtube.com/vi/5Eoqj-os6-o/maxresdefault.jpg)](https://youtu.be/5Eoqj-os6-o?si=hC16NtfnT5vQBUxa)
+[![Qualcomm Dragonwing IQ-8275 EVK: click to play on YouTube](images/video-iq8275-evk.jpg)](https://youtu.be/5Eoqj-os6-o?si=hC16NtfnT5vQBUxa)
 
 Specs are from Qualcomm's [IQ-8275 EVK page.](https://www.qualcomm.com/developer/hardware/qualcomm-iq-8275-evaluation-kit-evk)
 
