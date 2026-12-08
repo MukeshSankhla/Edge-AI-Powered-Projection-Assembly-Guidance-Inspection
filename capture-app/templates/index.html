@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ML Dataset Collector - Ubuntu Webcam</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22%20width=%22100%22%20height=%22100%22><text y=%22.9em%22 font-size=%2290%22>📷</text></svg>">
+</head>
+<body class="dark-theme">
+
+  <!-- Top Navigation Bar -->
+  <header class="navbar">
+    <div class="nav-left">
+      <div class="logo">
+        <span class="logo-icon">📷</span>
+        <div class="logo-text">
+          <h1>ML Dataset Collector</h1>
+          <span class="subtext">Ubuntu Server /dev/video0 Streamer</span>
+        </div>
+      </div>
+      <div class="camera-badge" id="cameraStatusBadge">
+        <span class="pulse-dot"></span>
+        <span id="cameraStatusText">Connecting to /dev/video0...</span>
+      </div>
+    </div>
+
+    <div class="nav-right">
+      <button class="btn btn-outline" id="btnCameraSettings" title="Camera Settings">
+        ⚙️ Settings
+      </button>
+      <a href="/api/export_dataset" class="btn btn-secondary" id="btnExportZip" title="Download entire dataset as ZIP archive">
+        📦 Export Dataset (.zip)
+      </a>
+      <button class="btn btn-icon" id="btnHelp" title="Keyboard Shortcuts & Remote Access Guide">
+        ❓
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="main-container">
+
+    <!-- Left Column: Live Camera Stream & Crop Canvas -->
+    <section class="stream-panel card">
+      <div class="panel-header">
+        <div class="stream-info">
+          <span class="info-tag" id="resolutionTag">1280x720</span>
+          <span class="info-tag" id="fpsTag">0.0 FPS</span>
+          <span class="info-tag tag-roi" id="roiSizeTag">Full Frame</span>
+        </div>
+
+        <!-- ROI Quick Controls Toolbar -->
+        <div class="roi-toolbar">
+          <div class="btn-group" role="group" aria-label="Aspect Ratio Presets">
+            <button class="btn-tool active" data-aspect="free" title="Freeform Crop">Free</button>
+            <button class="btn-tool" data-aspect="1:1" title="1:1 Square (Common for CNNs / YOLO)">1:1</button>
+            <button class="btn-tool" data-aspect="4:3" title="4:3 Standard">4:3</button>
+            <button class="btn-tool" data-aspect="16:9" title="16:9 Widescreen">16:9</button>
+          </div>
+          <button class="btn-tool" id="btnCenterCrop" title="Center ROI Box">⌖ Center</button>
+          <button class="btn-tool" id="btnResetCrop" title="Reset to Full Frame">↺ Full Frame</button>
+        </div>
+      </div>
+
+      <!-- Live Stream Viewport with Crop ROI Overlay -->
+      <div class="viewport-wrapper" id="viewportWrapper">
+        <div class="viewport-inner" id="viewportInner">
+          <!-- Video Stream Image -->
+          <img id="videoStream" src="/video_feed" alt="Live Camera Preview /dev/video0" crossorigin="anonymous">
+
+          <!-- Draggable & Resizable SVG/DOM ROI Overlay -->
+          <div class="roi-overlay" id="roiOverlay">
+            <div class="roi-box" id="roiBox">
+              <!-- Grid lines for rule of thirds -->
+              <div class="roi-grid-h1"></div>
+              <div class="roi-grid-h2"></div>
+              <div class="roi-grid-v1"></div>
+              <div class="roi-grid-v2"></div>
+
+              <!-- 8 Resize Handles -->
+              <div class="handle handle-tl" data-handle="tl"></div>
+              <div class="handle handle-tr" data-handle="tr"></div>
+              <div class="handle handle-bl" data-handle="bl"></div>
+              <div class="handle handle-br" data-handle="br"></div>
+              <div class="handle handle-t"  data-handle="t"></div>
+              <div class="handle handle-b"  data-handle="b"></div>
+              <div class="handle handle-l"  data-handle="l"></div>
+              <div class="handle handle-r"  data-handle="r"></div>
+
+              <!-- Live dimension tag on box -->
+              <div class="roi-label" id="roiBoxLabel">Crop Area</div>
+            </div>
+          </div>
+
+          <!-- Visual Shutter Flash Effect -->
+          <div class="shutter-flash" id="shutterFlash"></div>
+        </div>
+      </div>
+
+      <!-- Footer Quick Status -->
+      <div class="stream-footer">
+        <span class="hint-text">💡 <strong>Crop Tip:</strong> Drag inside the box to reposition. Drag corners or edges to resize. Press <strong>Space</strong> to capture.</span>
+        <button class="btn btn-sm btn-ghost" id="btnToggleFreeze">⏸ Pause Feed</button>
+      </div>
+    </section>
+
+    <!-- Right Column: ML Dataset Control & Ratio Indicator -->
+    <aside class="control-panel card">
+
+      <!-- ML Split & 80:20 Ratio Indicator Widget -->
+      <div class="control-section split-section">
+        <div class="section-title-row">
+          <span class="section-title">Dataset Split</span>
+          <span class="target-rule-pill">Target: 80% Train : 20% Test</span>
+        </div>
+
+        <!-- Train / Test Selector Buttons -->
+        <div class="split-selector">
+          <label class="split-btn split-train active" id="labelTrain">
+            <input type="radio" name="splitSelection" value="train" checked id="radioTrain">
+            <span class="split-icon">🚂</span>
+            <div class="split-meta">
+              <span class="split-name">Train Set</span>
+              <span class="split-folder-label">folder: dataset/train/</span>
+            </div>
+            <span class="split-count-badge" id="badgeTrainCount">0</span>
+          </label>
+
+          <label class="split-btn split-test" id="labelTest">
+            <input type="radio" name="splitSelection" value="test" id="radioTest">
+            <span class="split-icon">🧪</span>
+            <div class="split-meta">
+              <span class="split-name">Test Set</span>
+              <span class="split-folder-label">folder: dataset/test/</span>
+            </div>
+            <span class="split-count-badge" id="badgeTestCount">0</span>
+          </label>
+        </div>
+
+        <!-- Smart 80:20 Auto-Split Switch -->
+        <div class="auto-split-row">
+          <label class="switch-container">
+            <input type="checkbox" id="checkAutoSplit" checked>
+            <span class="switch-slider"></span>
+          </label>
+          <div class="switch-label-group">
+            <span class="switch-title">Auto 80:20 Split Mode</span>
+            <span class="switch-desc">Automatically routes 4 train : 1 test to keep 80:20 balance</span>
+          </div>
+        </div>
+
+        <!-- Visual 80:20 Ratio Progress Bar -->
+        <div class="ratio-widget">
+          <div class="ratio-header">
+            <span class="ratio-label">Current Ratio: <strong id="ratioNumbers">0% Train : 0% Test</strong></span>
+            <span class="ratio-badge badge-optimal" id="ratioStatusBadge">Optimal (80:20)</span>
+          </div>
+
+          <div class="ratio-bar-container">
+            <!-- Train Portion -->
+            <div class="ratio-bar-fill ratio-train-fill" id="ratioTrainFill" style="width: 80%;">
+              <span class="fill-text" id="trainFillText">80% Train</span>
+            </div>
+            <!-- Test Portion -->
+            <div class="ratio-bar-fill ratio-test-fill" id="ratioTestFill" style="width: 20%;">
+              <span class="fill-text" id="testFillText">20% Test</span>
+            </div>
+            <!-- Benchmark 80% line -->
+            <div class="target-marker" title="Target 80% Benchmark Line">
+              <div class="target-pin">80%</div>
+            </div>
+          </div>
+
+          <div class="ratio-legend">
+            <div class="legend-item"><span class="legend-dot dot-train"></span> Train: <span id="statTrainCount">0</span></div>
+            <div class="legend-item"><span class="legend-dot dot-test"></span> Test: <span id="statTestCount">0</span></div>
+            <div class="legend-item"><span class="legend-dot dot-total"></span> Total: <span id="statTotalCount">0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Image Naming: Prefix & Index Postfix -->
+      <div class="control-section naming-section">
+        <span class="section-title">Image Naming & Index</span>
+
+        <!-- Prefix Input -->
+        <div class="form-group">
+          <label for="inputPrefix" class="form-label">
+            Image Prefix (Category / Class)
+            <span class="hint-inline">e.g. Cover, housing, defect</span>
+          </label>
+          <div class="input-with-chips">
+            <input type="text" id="inputPrefix" class="form-control" value="Cover" placeholder="Enter prefix (free text)..." autocomplete="off" spellcheck="false">
+          </div>
+          <!-- Quick Prefix Chips -->
+          <div class="prefix-chips" id="prefixChipsContainer">
+            <span class="chip-label">Quick:</span>
+            <button type="button" class="chip active" data-prefix="Cover">Cover</button>
+            <button type="button" class="chip" data-prefix="housing">housing</button>
+            <button type="button" class="chip" data-prefix="part_ok">part_ok</button>
+            <button type="button" class="chip" data-prefix="defect">defect</button>
+          </div>
+        </div>
+
+        <!-- Postfix Index Input -->
+        <div class="form-row">
+          <div class="form-group flex-2">
+            <label for="inputIndex" class="form-label">
+              Index No. (Postfix)
+            </label>
+            <div class="number-stepper">
+              <button type="button" class="step-btn" id="btnIndexDec" title="Decrement Index">-</button>
+              <input type="number" id="inputIndex" class="form-control text-center" value="1" min="1" step="1">
+              <button type="button" class="step-btn" id="btnIndexInc" title="Increment Index">+</button>
+            </div>
+          </div>
+
+          <div class="form-group flex-1">
+            <label for="selectPadding" class="form-label">Padding</label>
+            <select id="selectPadding" class="form-control">
+              <option value="4" selected>0001 (4 digits)</option>
+              <option value="3">001 (3 digits)</option>
+              <option value="0">1 (raw)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Options: Auto increment & Subfolder -->
+        <div class="checkbox-row">
+          <label class="custom-checkbox">
+            <input type="checkbox" id="checkAutoIncrement" checked>
+            <span>Auto-increment index after capture</span>
+          </label>
+          <label class="custom-checkbox">
+            <input type="checkbox" id="checkClassSubfolder" checked>
+            <span>Create class subfolder (<code>dataset/train/Cover/</code>)</span>
+          </label>
+        </div>
+
+        <!-- Generated Filename Live Preview -->
+        <div class="filename-preview-box">
+          <span class="fn-label">Next Saved File:</span>
+          <code class="fn-code" id="filenamePreview">dataset/train/Cover/Cover_0001.jpg</code>
+        </div>
+      </div>
+
+      <!-- Action Section: Big Capture Button & Mini Preview -->
+      <div class="control-section capture-section">
+        <div class="capture-row">
+          <button type="button" class="btn btn-capture" id="btnCapture">
+            <span class="capture-icon">📸</span>
+            <div class="capture-text-group">
+              <span class="capture-main">CAPTURE IMAGE</span>
+              <span class="capture-shortcut">Press <kbd>Space</kbd> or <kbd>Enter</kbd></span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Last Captured Feedback Card -->
+        <div class="last-capture-card" id="lastCaptureCard" style="display: none;">
+          <img id="lastCaptureThumb" src="" alt="Last capture thumbnail" class="last-thumb">
+          <div class="last-details">
+            <span class="last-title">Saved Successfully!</span>
+            <span class="last-filename" id="lastCaptureName">Cover_0001.jpg</span>
+            <span class="last-meta" id="lastCaptureMeta">Train · 640x640 · 142 KB</span>
+          </div>
+          <button class="btn btn-sm btn-danger btn-delete-last" id="btnDeleteLast" title="Delete this image">
+            🗑️
+          </button>
+        </div>
+      </div>
+
+    </aside>
+
+  </main>
+
+  <!-- Bottom Strip: Recent Captures Filmstrip Gallery -->
+  <footer class="gallery-panel card">
+    <div class="gallery-header">
+      <div class="gallery-title-group">
+        <h3>Recent Captures</h3>
+        <span class="badge" id="recentBadgeCount">0 images</span>
+      </div>
+      <div class="gallery-actions">
+        <button class="btn btn-sm btn-outline" id="btnRefreshGallery">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div class="gallery-filmstrip" id="galleryFilmstrip">
+      <div class="empty-gallery" id="emptyGalleryNotice">
+        <span>No images captured yet. Select area and click <strong>Capture Image</strong>.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal: Camera Settings -->
+  <div class="modal-backdrop" id="modalSettings">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>Camera & Remote Configuration</h3>
+        <button class="modal-close" id="btnCloseSettings">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="inputCameraDevice" class="form-label">Camera Device Path</label>
+          <input type="text" id="inputCameraDevice" class="form-control" value="/dev/video0" placeholder="/dev/video0 or 0">
+          <small class="form-hint">Default for USB webcam on Ubuntu Server is <code>/dev/video0</code></small>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="selectResolution" class="form-label">Requested Resolution</label>
+            <select id="selectResolution" class="form-control">
+              <option value="1920x1080">1920 x 1080 (1080p Full HD)</option>
+              <option value="1280x720" selected>1280 x 720 (720p HD)</option>
+              <option value="640x480">640 x 480 (VGA)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="server-info-card">
+          <h4>🌐 Remote Access Information</h4>
+          <p>Access this web app from another computer on the same network using your Ubuntu Server's IP address:</p>
+          <div class="code-box">
+            <code>http://&lt;UBUNTU-SERVER-IP&gt;:5000</code>
+          </div>
+          <p class="mt-2 text-xs">To find your server's IP address, run <code>hostname -I</code> or <code>ip addr</code> in your Ubuntu terminal.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btnCancelSettings">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btnApplyCamera">Apply & Reconnect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Help & Keyboard Shortcuts -->
+  <div class="modal-backdrop" id="modalHelp">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>Keyboard Shortcuts & Quick Guide</h3>
+        <button class="modal-close" id="btnCloseHelp">&times;</button>
+      </div>
+      <div class="modal-body">
+        <table class="shortcuts-table">
+          <thead>
+            <tr><th>Key</th><th>Action</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><kbd>Space</kbd> or <kbd>Enter</kbd></td><td>Capture current cropped frame</td></tr>
+            <tr><td><kbd>T</kbd></td><td>Switch to <strong>Train</strong> split</td></tr>
+            <tr><td><kbd>E</kbd></td><td>Switch to <strong>Test</strong> split</td></tr>
+            <tr><td><kbd>+</kbd> / <kbd>-</kbd></td><td>Increment / decrement index number</td></tr>
+            <tr><td><kbd>F</kbd></td><td>Reset crop to Full Frame</td></tr>
+            <tr><td><kbd>C</kbd></td><td>Center crop box</td></tr>
+            <tr><td><kbd>1</kbd></td><td>Lock crop to 1:1 Square (ideal for CNNs)</td></tr>
+          </tbody>
+        </table>
+
+        <div class="server-info-card mt-4">
+          <h4>📊 80:20 Train/Test Guideline</h4>
+          <p>The standard Machine Learning practice is allocating <strong>80% of data for Training</strong> and <strong>20% for Testing/Validation</strong>. When "Auto 80:20 Split Mode" is enabled, the app automatically alternates 4 Train images for every 1 Test image.</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" id="btnDismissHelp">Got it!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Scripts -->
+  <script src="{{ url_for('static', filename='js/roi.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

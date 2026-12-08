@@ -1,0 +1,15 @@
+[Unit]
+Description=WebCam ML Dataset Collector Web App
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/dataset-cam
+ExecStart=/home/ubuntu/dataset-cam/venv/bin/python app.py --host 0.0.0.0 --port 5000 --device /dev/video0
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+# Python / macOS
+__pycache__/
+*.pyc
+.DS_Store
+
+# Projection app: models come from the v1.0 Release; runtime files stay on the board
+projection-app/eim/*.eim
+projection-app/logs/
+projection-app/captures/
+projection-app/calibration.json
+projection-app/control.cmd
+
+# Capture app
+capture-app/venv/
+capture-app/dataset.zip

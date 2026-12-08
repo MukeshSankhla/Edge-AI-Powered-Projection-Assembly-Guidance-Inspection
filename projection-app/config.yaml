@@ -1,0 +1,163 @@
+# ALS assembly trainer configuration
+# Paths are relative to this file.
+
+display:
+  fullscreen: true
+  canvas: [1920, 1080]        # the step images are drawn at this size and scaled to the projector
+  rotate: 0                   # 0 / 90 / 180 / 270 if the projected picture is turned
+  flip_horizontal: false      # mirror if the projector is ceiling/mirror mounted
+  flip_vertical: false
+
+overlay:
+  work_area: [622, 534, 752, 485]   # x, y, w, h of the assembly box in the step images (border flashes here)
+  status_y: 24                      # centre line of the status text: the strip nearest the operator,
+                                    # well away from the camera's crop around the work box
+  show_step_label: true
+  show_key_hints: true
+  show_score: true                  # last check's OK / NO confidence and model time, bottom right
+  info_y: 1060                      # centre line of the step label (bottom left) and score (bottom right):
+                                    # the black strip under the part trays, outside the camera crop
+
+camera:
+  device: 0                   # /dev/video0 ; use "fake" to run without a webcam
+  width: 1280                 # use the resolution the training images were captured at
+  height: 720
+  fps: 30
+  fourcc: MJPG
+  roi: [452, 157, 418, 280]   # x, y, w, h cut from the frame before the models see it:
+                              # the same crop the capture app used for the training images.
+                              # Press C on the trainer to re-find it (saved in calibration.json, which wins).
+  roi_reference:              # where the work-box outline sat inside those training crops
+    size: [418, 280]
+    box: [4, 16, 406, 264]
+
+models:                       # Edge Impulse .eim files (IQ8 / QNN build)
+  ALS1: eim/als1.eim
+  ALS2: eim/als2.eim
+  ALS3: eim/als3.eim
+  ALS4: eim/als4.eim
+  ALS5: eim/als5.eim
+  ALS6: eim/als6.eim
+  ALS7: eim/als7.eim
+  ALS8: eim/als8.eim
+  ALS9: eim/als9.eim
+
+runtime:
+  model_window: 3             # keep the models of the next 3 checked steps running; others start in the
+                              # background as the unit progresses (the NPU allows only ~7 at once)
+  pinned_models: [ALS1]       # always running (ALS1 takes ~18 s to start)
+
+check_defaults:               # any of these can be overridden inside a step's "check:"
+  pass_label: "OK"            # keep the quotes: YAML reads a bare NO as false
+  fail_label: "NO"
+  min_confidence: 0.60        # OK must reach this and beat NO
+  samples: 3                  # camera frames per check ...
+  required: 2                 # ... and how many must pass
+  sample_gap_ms: 150
+  capture_delay_ms: 400       # wait after the trigger (projector/hands settle) before the first frame
+  interval_ms: 1000           # auto checks: pause between attempts
+  start_delay_ms: 1500        # auto checks: wait after a step starts before the first attempt
+
+timing:
+  pass_hold_ms: 1200          # how long the green "done" message shows before the next step
+  fail_hold_ms: 2500          # how long the red "repeat" message shows
+
+logging:
+  save_captures: decisions    # none | decisions (key checks + passes) | all
+  allow_skip: true            # S key skips a check (logged as SKIP)
+
+# advance:
+#   key         -> press N to go on
+#   key_check   -> press N, the model checks; pass = next step, fail = "repeat" and the step restarts
+#   auto_check  -> the model checks automatically until it passes; N checks right away
+#                  (a failed N check shows fail_message, then automatic checks resume)
+#                  with check.on_media: k the photo is taken while media item k is shown,
+#                  and playback waits on that item until the check finishes.
+#   check.reject: {model, label, max} - a second model that must NOT see its label in the
+#                  same frame (its score stays below max), e.g. ALS8 still seeing the cable.
+# hold_ms on a media item: minimum time it stays on screen (stills default to 2000 ms).
+steps:
+  - title: Components
+    media: [images/1.png]
+    advance: key
+    hint: Press N to start
+
+  - title: Place the cover
+    media:
+      - {file: images/2.png, hold_ms: 1500}
+      - {file: images/3.png, hold_ms: 2000}
+    advance: auto_check
+    check: {model: ALS1, on_media: 0}
+    hint: Pick the cover and place it in the box
+    pass_message: Cover placed
+
+  - title: Place the BMS on the cover
+    media: [images/4.gif]
+    advance: auto_check
+    check: {model: ALS2}
+    hint: Place the BMS on the cover
+    pass_message: BMS placed
+
+  - title: Screw the BMS to the cover
+    media: [images/5.gif]
+    advance: key_check           # stays on N: ALS2 already passed at step 3 and cannot see the screws,
+                                 # so an automatic check would skip this step at once
+    check: {model: ALS2}
+    hint: Press N when the screws are done
+    pass_message: BMS fitted
+    fail_message: BMS not detected - please repeat this step
+
+  - title: Connect the battery to the BMS
+    media: [images/6.gif]
+    advance: auto_check
+    check: {model: ALS3}
+    hint: Connect the battery connector
+    pass_message: Battery connected
+
+  - title: Connect the output JST connector
+    media: [images/7.gif]
+    advance: auto_check
+    check: {model: ALS4}
+    hint: Connect the output JST connector
+    pass_message: Connector fitted
+
+  - title: Place the housing
+    media:
+      - {file: images/8.png, hold_ms: 1500}
+      - {file: images/9.png, hold_ms: 2000}
+    advance: auto_check
+    check: {model: ALS5, on_media: 0}
+    hint: Put the cover assembly aside and place the housing
+    pass_message: Housing placed
+
+  - title: Insert the buttons
+    media: [images/10.gif]
+    advance: auto_check
+    check: {model: ALS6}
+    hint: Insert the buttons into the housing
+    pass_message: Buttons inserted
+
+  - title: Place the main board
+    media: [images/11.gif]
+    advance: auto_check
+    check: {model: ALS7}
+    hint: Place the main board in the housing
+    pass_message: Main board placed
+
+  - title: Connect the battery to the board
+    media: [images/12.gif]
+    advance: auto_check
+    check: {model: ALS8}
+    hint: Connect the battery cable to the board
+    pass_message: Battery connected
+    fail_message: Battery connection not detected - please repeat this step
+
+  - title: Close the cover
+    media: [images/13.gif]
+    advance: auto_check
+    check:
+      model: ALS9
+      required: 3                # all 3 frames must agree: ALS9 flickers on some open covers
+      reject: {model: ALS8, label: "OK", max: 0.40}   # ALS8 still sees the battery cable = cover open
+    hint: Close the cover
+    pass_message: Cover closed

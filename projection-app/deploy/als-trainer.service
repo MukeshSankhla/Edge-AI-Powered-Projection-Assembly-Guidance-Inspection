@@ -1,0 +1,24 @@
+[Unit]
+Description=ALS assembly trainer (projector)
+After=systemd-user-sessions.service network.target
+Conflicts=getty@tty7.service
+
+[Service]
+User=@APP_USER@
+WorkingDirectory=@APP_DIR@
+PAMName=login
+TTYPath=/dev/tty7
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UnsetEnvironment=TERM
+ExecStart=/usr/bin/xinit @APP_DIR@/deploy/run.sh -- :0 vt7 -keeptty -nocursor -nolisten tcp
+Restart=on-failure
+RestartSec=3
+# Stop: SIGTERM only to xinit; the app then closes its models' sockets and they exit on their own.
+# A model killed by a signal leaks NPU memory in the kernel until reboot.
+KillMode=mixed
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target
