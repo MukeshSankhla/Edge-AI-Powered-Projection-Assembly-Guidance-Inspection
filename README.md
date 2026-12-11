@@ -84,7 +84,9 @@ Our board runs Ubuntu 24.04 Server. The Edge Impulse YOLO-Pro models run on the 
 
 [![Qualcomm Dragonwing IQ-8275 EVK: click to play on YouTube](images/video-iq8275-evk.jpg)](https://youtu.be/5Eoqj-os6-o?si=hC16NtfnT5vQBUxa)
 
-Specs are from Qualcomm's [IQ-8275 EVK page.](https://www.qualcomm.com/developer/hardware/qualcomm-iq-8275-evaluation-kit-evk)
+Specs are from Qualcomm's [IQ-8275 EVK page.](https://www.qualcomm.com/developer/hardware/qualcomm-iq-8275-evaluation-kit-evk) 
+
+OS Installation Guide: [Qualcomm Dragonwing Documentation](https://dragonwingdocs.qualcomm.com/archives/2.0/qualcomm-linux-qli)
 
 ## About Edge Impulse and YOLO-Pro
 
